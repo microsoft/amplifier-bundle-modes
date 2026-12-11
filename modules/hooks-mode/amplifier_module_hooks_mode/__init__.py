@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 import warnings
 from dataclasses import dataclass, field
@@ -435,9 +436,14 @@ class ModeDiscovery:
 
     @staticmethod
     def _within_search_path(base_path: Path, mode_file: Path) -> bool:
-        """Keep file lookup within a configured root without narrowing mode names."""
+        """Reject escaping names while retaining operator-authored file symlinks."""
         try:
-            return mode_file.resolve().is_relative_to(base_path.resolve())
+            # A symlink placed in a trusted search root is configured content,
+            # commonly used for dotfiles. Check the requested lexical location,
+            # not the linked target, so existing linked modes stay discoverable.
+            root = Path(os.path.abspath(base_path))
+            location = Path(os.path.abspath(mode_file))
+            return location.is_relative_to(root)
         except (OSError, RuntimeError, ValueError):
             return False
 

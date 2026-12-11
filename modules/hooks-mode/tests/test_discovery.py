@@ -183,17 +183,16 @@ class TestModeDiscovery:
         assert discovery.find(str(tmp_path / "outside")) is None
         assert discovery._cache == {}
 
-    def test_external_symlink_is_not_discovered_or_cached(self, tmp_path: Path) -> None:
+    def test_operator_linked_mode_remains_discoverable(self, tmp_path: Path) -> None:
         modes_dir = tmp_path / "modes"
         modes_dir.mkdir()
         outside = _create_mode_file(tmp_path, "outside")
         (modes_dir / "linked.md").symlink_to(outside)
         discovery = ModeDiscovery(search_paths=[modes_dir])
 
-        assert discovery.list_modes() == []
-        assert discovery.get_shortcuts() == {}
-        assert discovery.find("linked") is None
-        assert discovery._cache == {}
+        assert [mode.name for mode in discovery.list_modes()] == ["linked"]
+        assert discovery.get_shortcuts() == {"outside": "outside"}
+        assert discovery.find("linked").name == "outside"
 
     def test_internal_links_and_existing_names_keep_precedence(self, tmp_path: Path) -> None:
         first = tmp_path / "first"
