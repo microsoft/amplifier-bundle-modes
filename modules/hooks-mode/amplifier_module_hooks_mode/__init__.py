@@ -433,6 +433,14 @@ class ModeDiscovery:
             self._search_paths,
         )
 
+    @staticmethod
+    def _within_search_path(base_path: Path, mode_file: Path) -> bool:
+        """Keep file lookup within a configured root without narrowing mode names."""
+        try:
+            return mode_file.resolve().is_relative_to(base_path.resolve())
+        except (OSError, RuntimeError, ValueError):
+            return False
+
     def find(self, name: str) -> ModeDefinition | None:
         """Find a mode definition by name."""
         self._ensure_bundle_discovery()
@@ -444,6 +452,8 @@ class ModeDiscovery:
         # Search paths
         for base_path, source_label in self._search_paths:
             mode_file = base_path / f"{name}.md"
+            if not self._within_search_path(base_path, mode_file):
+                continue
             if mode_file.exists():
                 mode_def = parse_mode_file(mode_file)
                 if mode_def:
@@ -481,6 +491,8 @@ class ModeDiscovery:
             if not base_path.exists():
                 continue
             for mode_file in base_path.glob("*.md"):
+                if not self._within_search_path(base_path, mode_file):
+                    continue
                 name = mode_file.stem
                 if name not in modes:  # First match wins (precedence)
                     mode_def = parse_mode_file(mode_file)
@@ -505,6 +517,8 @@ class ModeDiscovery:
             if not base_path.exists():
                 continue
             for mode_file in base_path.glob("*.md"):
+                if not self._within_search_path(base_path, mode_file):
+                    continue
                 name = mode_file.stem
                 # Always freshly parse each file so collision detection can compare
                 # mode_def.name values across search paths (same-stem files in different
