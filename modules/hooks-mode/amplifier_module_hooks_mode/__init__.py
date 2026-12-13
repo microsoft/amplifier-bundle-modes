@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import os
 import re
 import warnings
 from dataclasses import dataclass, field
@@ -433,6 +434,19 @@ class ModeDiscovery:
             self._search_paths,
         )
 
+    @staticmethod
+    def _within_search_path(base_path: Path, mode_file: Path) -> bool:
+        """Reject escaping names while retaining operator-authored file symlinks."""
+        try:
+            # A symlink placed in a trusted search root is configured content,
+            # commonly used for dotfiles. Check the requested lexical location,
+            # not the linked target, so existing linked modes stay discoverable.
+            root = Path(os.path.abspath(base_path))
+            location = Path(os.path.abspath(mode_file))
+            return location.is_relative_to(root)
+        except (OSError, ValueError):
+            return False
+
     def find(self, name: str) -> ModeDefinition | None:
         """Find a mode definition by name."""
         self._ensure_bundle_discovery()
@@ -444,6 +458,8 @@ class ModeDiscovery:
         # Search paths
         for base_path, source_label in self._search_paths:
             mode_file = base_path / f"{name}.md"
+            if not self._within_search_path(base_path, mode_file):
+                continue
             if mode_file.exists():
                 mode_def = parse_mode_file(mode_file)
                 if mode_def:

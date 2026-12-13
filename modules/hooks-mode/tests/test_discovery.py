@@ -173,6 +173,35 @@ class TestParseMode:
 class TestModeDiscovery:
     """Tests for ModeDiscovery search path behavior."""
 
+    def test_find_does_not_escape_search_root(self, tmp_path: Path) -> None:
+        modes_dir = tmp_path / "modes"
+        modes_dir.mkdir()
+        _create_mode_file(tmp_path, "outside")
+        discovery = ModeDiscovery(search_paths=[modes_dir])
+
+        assert discovery.find("../outside") is None
+        assert discovery.find(str(tmp_path / "outside")) is None
+
+    def test_operator_linked_mode_remains_discoverable(self, tmp_path: Path) -> None:
+        modes_dir = tmp_path / "modes"
+        modes_dir.mkdir()
+        outside = _create_mode_file(tmp_path, "outside")
+        (modes_dir / "linked.md").symlink_to(outside)
+        discovery = ModeDiscovery(search_paths=[modes_dir])
+
+        assert [mode.name for mode in discovery.list_modes()] == ["linked"]
+        linked = discovery.find("linked")
+        assert linked is not None and linked.name == "outside"
+
+    def test_nested_mode_with_existing_name_formats(self, tmp_path: Path) -> None:
+        nested = tmp_path / "nested"
+        nested.mkdir()
+        _create_mode_file(nested, "révision finale.v2")
+        discovery = ModeDiscovery(search_paths=[tmp_path])
+
+        mode = discovery.find("nested/révision finale.v2")
+        assert mode is not None and mode.name == "révision finale.v2"
+
     def test_find_from_explicit_search_path(self, tmp_path: Path) -> None:
         modes_dir = tmp_path / "modes"
         modes_dir.mkdir()
