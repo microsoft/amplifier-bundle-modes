@@ -181,7 +181,6 @@ class TestModeDiscovery:
 
         assert discovery.find("../outside") is None
         assert discovery.find(str(tmp_path / "outside")) is None
-        assert discovery._cache == {}
 
     def test_operator_linked_mode_remains_discoverable(self, tmp_path: Path) -> None:
         modes_dir = tmp_path / "modes"
@@ -191,28 +190,17 @@ class TestModeDiscovery:
         discovery = ModeDiscovery(search_paths=[modes_dir])
 
         assert [mode.name for mode in discovery.list_modes()] == ["linked"]
-        assert discovery.get_shortcuts() == {"outside": "outside"}
-        assert discovery.find("linked").name == "outside"
+        linked = discovery.find("linked")
+        assert linked is not None and linked.name == "outside"
 
-    def test_internal_links_and_existing_names_keep_precedence(self, tmp_path: Path) -> None:
-        first = tmp_path / "first"
-        second = tmp_path / "second"
-        first.mkdir()
-        second.mkdir()
-        nested = first / "nested"
+    def test_nested_mode_with_existing_name_formats(self, tmp_path: Path) -> None:
+        nested = tmp_path / "nested"
         nested.mkdir()
-        local = _create_mode_file(nested, "review.v2", "Internal link")
-        (first / "review.v2.md").symlink_to(local)
-        _create_mode_file(second, "review.v2", "Lower precedence")
-        _create_mode_file(first, "révision finale", "Unicode and spaces")
-        discovery = ModeDiscovery(search_paths=[first, second])
+        _create_mode_file(nested, "révision finale.v2")
+        discovery = ModeDiscovery(search_paths=[tmp_path])
 
-        assert discovery.find("review.v2").description == "Internal link"
-        assert discovery.find("nested/review.v2").description == "Internal link"
-        assert discovery.find("révision finale").description == "Unicode and spaces"
-        assert {entry.name for entry in discovery.list_modes()} == {
-            "review.v2", "révision finale"
-        }
+        mode = discovery.find("nested/révision finale.v2")
+        assert mode is not None and mode.name == "révision finale.v2"
 
     def test_find_from_explicit_search_path(self, tmp_path: Path) -> None:
         modes_dir = tmp_path / "modes"

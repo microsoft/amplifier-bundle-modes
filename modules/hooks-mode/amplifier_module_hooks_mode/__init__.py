@@ -444,7 +444,7 @@ class ModeDiscovery:
             root = Path(os.path.abspath(base_path))
             location = Path(os.path.abspath(mode_file))
             return location.is_relative_to(root)
-        except (OSError, RuntimeError, ValueError):
+        except (OSError, ValueError):
             return False
 
     def find(self, name: str) -> ModeDefinition | None:
@@ -497,8 +497,6 @@ class ModeDiscovery:
             if not base_path.exists():
                 continue
             for mode_file in base_path.glob("*.md"):
-                if not self._within_search_path(base_path, mode_file):
-                    continue
                 name = mode_file.stem
                 if name not in modes:  # First match wins (precedence)
                     mode_def = parse_mode_file(mode_file)
@@ -523,8 +521,6 @@ class ModeDiscovery:
             if not base_path.exists():
                 continue
             for mode_file in base_path.glob("*.md"):
-                if not self._within_search_path(base_path, mode_file):
-                    continue
                 name = mode_file.stem
                 # Always freshly parse each file so collision detection can compare
                 # mode_def.name values across search paths (same-stem files in different
